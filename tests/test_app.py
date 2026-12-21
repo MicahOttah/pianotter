@@ -449,6 +449,30 @@ class DemoAppTests(AppTestBase):
                 await pilot.pause()
                 copy.assert_called_once_with(info)
 
+    async def test_long_station_names_stay_aligned(self):
+        app = self.make_demo_app()
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            app.backend._replace_stations(
+                ["00s, 10s, and Today's Alternative Hits Radio"]
+                + [f"Station {number}" for number in range(30)]
+            )
+            app._refresh_all()
+            await pilot.pause()
+            stations = app.query_one("#station-list", OptionList)
+            rows = [
+                "".join(segment.text for segment in stations.render_line(y))
+                for y in range(3)
+            ]
+            self.assertEqual([row[:4].strip(" ◇") for row in rows], ["", "", ""])
+            self.assertEqual(
+                " ".join(row[4:].strip() for row in rows[:2]),
+                "00s, 10s, and Today's Alternative Hits Radio",
+            )
+            self.assertEqual(rows[2][4:].strip(), "Station 0")
+            self.assertTrue(stations.show_vertical_scrollbar)
+            self.assertEqual(stations.scrollbar_size_vertical, 1)
+
     async def test_seeking(self):
         app = self.make_demo_app()
         async with app.run_test(size=(110, 34)) as pilot:

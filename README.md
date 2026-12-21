@@ -281,7 +281,7 @@ Run the test suite with the standard library test runner:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 78 tests covering config parsing and generation, the stdout
+The suite has 79 tests covering config parsing and generation, the stdout
 parser, event payload parsing, album art fetching/decoding/rendering (with
 injected fetchers and decoders), terminal image protocol detection and
 encoders (Kitty placeholders/sequences, Sixel round-trip decoding, iTerm2

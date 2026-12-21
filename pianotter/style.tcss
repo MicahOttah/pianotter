@@ -34,6 +34,19 @@ Screen {
     text-overflow: ellipsis;
 }
 
+/* ---- Scrollbars ------------------------------------------------------ */
+
+* {
+    scrollbar-size-vertical: 1;
+    scrollbar-background: #121723;
+    scrollbar-background-hover: #121723;
+    scrollbar-background-active: #121723;
+    scrollbar-corner-color: #121723;
+    scrollbar-color: #3b4660;
+    scrollbar-color-hover: #7aa2f7;
+    scrollbar-color-active: #7aa2f7;
+}
+
 /* ---- Tabs ----------------------------------------------------------- */
 
 #tabs {

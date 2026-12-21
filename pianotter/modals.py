@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from rich.table import Table
 from rich.text import Text
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -15,14 +16,21 @@ from .backend import Backend
 from .widgets import CompactButton as Button
 
 
-def _station_option_text(station: Station, current: bool, selected: bool = False) -> Text:
+def _station_option_text(
+    station: Station, current: bool, selected: bool = False
+) -> Table:
     marker = "● " if current else "  "
     icon = "◆ " if station.is_quickmix else ("◇ " if station.use_quickmix else "  ")
-    text = Text()
-    text.append(marker, style="#7aa2f7" if current else "#565f73")
-    text.append(icon, style="#9ece6a" if station.is_quickmix else "#6b7280")
-    text.append(station.name, style="bold #f0f4ff" if current else "#cfd6e6")
-    return text
+    symbols = Text()
+    symbols.append(marker, style="#7aa2f7" if current else "#565f73")
+    symbols.append(icon, style="#9ece6a" if station.is_quickmix else "#6b7280")
+    name = Text(station.name, style="bold #f0f4ff" if current else "#cfd6e6")
+    # a column of its own keeps a wrapped name out of the symbols
+    row = Table.grid(expand=True)
+    row.add_column(width=4, no_wrap=True)
+    row.add_column(ratio=1, overflow="fold")
+    row.add_row(symbols, name)
+    return row
 
 
 class BaseModal(ModalScreen):
