@@ -269,7 +269,7 @@ Build an RPM package for Fedora and similar distributions (requires `rpmbuild`):
 
 ```sh
 tools/build_rpm.sh
-sudo dnf install ./dist/pianotter-0.1.3-1.x86_64.rpm
+sudo dnf install ./dist/pianotter-0.1.4-1.x86_64.rpm
 ```
 
 On Windows, `tools/install.ps1` copies `pianotter.pyz` and writes a
