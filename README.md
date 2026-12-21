@@ -266,7 +266,7 @@ Build an RPM package for Fedora and similar distributions (requires `rpmbuild`):
 
 ```sh
 tools/build_rpm.sh
-sudo dnf install ./dist/pianotter-0.1.1-1.x86_64.rpm
+sudo dnf install ./dist/pianotter-0.1.2-1.x86_64.rpm
 ```
 
 On Windows, `tools/install.ps1` copies `pianotter.pyz` and writes a
@@ -281,7 +281,7 @@ Run the test suite with the standard library test runner:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 79 tests covering config parsing and generation, the stdout
+The suite has 80 tests covering config parsing and generation, the stdout
 parser, event payload parsing, album art fetching/decoding/rendering (with
 injected fetchers and decoders), terminal image protocol detection and
 encoders (Kitty placeholders/sequences, Sixel round-trip decoding, iTerm2
