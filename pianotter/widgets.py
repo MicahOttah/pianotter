@@ -464,6 +464,49 @@ class SeekBar(Widget):
         )
 
 
+class AudioFormat(Widget):
+    """Spreads ``AAC, 64 kbps, 44.1 kHz, mono`` evenly over its width."""
+
+    STYLES = {"mono": "bold #ff3b3b", "stereo": "#9ece6a"}
+    OTHER = "#8b93a7"
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.format = ""
+
+    def update(self, audio_format: str) -> None:
+        if audio_format != self.format:
+            self.format = audio_format
+            self.refresh()
+
+    def render(self) -> Text:
+        if not self.format:
+            return Text("")
+        *parts, channels = self.format.split(", ")
+        # mono is what matters, so it comes first and stands out
+        name = channels.upper() if channels == "mono" else channels.capitalize()
+        items = [Text(name, style=self.STYLES.get(channels, self.OTHER))]
+        items += [Text(part, style=self.OTHER) for part in parts]
+        width = self.size.width
+        used = sum(item.cell_len for item in items)
+        gaps = len(items) - 1
+        if gaps and used + 2 * gaps > width:
+            # two columns of the same width
+            rows = [items[index : index + 2] for index in range(0, len(items), 2)]
+            for row in rows:
+                row[0].pad_right(max(1, width // 2 - row[0].cell_len))
+            lines = [Text().join(row) for row in rows]
+            return Text("\n", no_wrap=True).join(lines)
+        line = Text(no_wrap=True)
+        free = width - used
+        for index, item in enumerate(items):
+            if index:
+                # spread what cannot be divided evenly
+                line.append(" " * (free * index // gaps - free * (index - 1) // gaps))
+            line.append_text(item)
+        return line
+
+
 LEVEL_STYLES = {
     "info": ("·", "#8b93a7"),
     "cmd": ("›", "#7aa2f7"),

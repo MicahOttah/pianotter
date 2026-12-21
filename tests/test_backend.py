@@ -497,6 +497,7 @@ class FakeBackendTest(unittest.IsolatedAsyncioTestCase):
             backend = await self.start_playing()
         self.assertTrue(backend.can_seek)
         self.assertEqual(backend.buffered, 50)
+        self.assertEqual(backend.audio_format, "AAC, 64 kbps, 44.1 kHz, mono")
         self.assertFalse(backend.buffering)
         backend.seek(100)
         self.assertEqual(backend.elapsed, 100)
@@ -523,6 +524,7 @@ class FakeBackendTest(unittest.IsolatedAsyncioTestCase):
         backend = await self.start_playing()
         self.assertFalse(backend.can_seek)
         self.assertIsNone(backend.buffered)
+        self.assertEqual(backend.audio_format, "")
         self.assertFalse(backend.buffering)
         before = backend.elapsed
         backend.seek(100)

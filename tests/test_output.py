@@ -59,6 +59,21 @@ class OutputParserTests(unittest.TestCase):
         events = feed_all(["\x1b[2K!T! 01:05/03:45/%b\r"])
         self.assertIn(("time", 65, 225), events)
 
+    def test_time_updates_with_audio_format(self):
+        events = feed_all(
+            ["\x1b[2K!T! 01:05/03:45/02:10/AAC, 64 kbps, 44.1 kHz, mono\r"]
+        )
+        self.assertIn(("time", 65, 225, 130), events)
+        self.assertIn(("format", "AAC, 64 kbps, 44.1 kHz, mono"), events)
+        # not known yet
+        events = feed_all(["\x1b[2K!T! 00:00/03:45/00:01/\r"])
+        self.assertIn(("format", ""), events)
+        # other versions of pianobar
+        for text in ("02:10/%f", "%b/%f"):
+            events = feed_all([f"\x1b[2K!T! 01:05/03:45/{text}\r"])
+            self.assertIn("time", [event[0] for event in events])
+            self.assertNotIn("format", [event[0] for event in events])
+
     def test_crlf_does_not_create_empty_lines(self):
         events = feed_all(["hello\r\n\x1b[2K!E! boom\r\n"])
         self.assertEqual(

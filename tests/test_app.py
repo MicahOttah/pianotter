@@ -1,4 +1,5 @@
 import asyncio
+import re
 import shutil
 import sys
 import tempfile
@@ -40,7 +41,13 @@ from pianotter.modals import (
 from pianotter.options import CONFIG_OPTIONS
 from pianotter.paths import Paths
 from pianotter.pconfig import PianobarConfig
-from pianotter.widgets import ActivityLog, AlbumArt, CompactButton, SeekBar
+from pianotter.widgets import (
+    ActivityLog,
+    AlbumArt,
+    AudioFormat,
+    CompactButton,
+    SeekBar,
+)
 
 FAKE = str(ROOT / "tests" / "fake_pianobar.py")
 
@@ -507,6 +514,52 @@ class DemoAppTests(AppTestBase):
                     )
             self.assertGreaterEqual(seen[app.backend.current_station], 7)
             self.assertGreaterEqual(seen["●"], 3)
+
+    async def test_audio_format(self):
+        app = self.make_demo_app()
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            label = app.query_one("#np-format", AudioFormat)
+
+            def styles():
+                text = label.render()
+                return {
+                    text.plain[span.start : span.end].strip(): str(span.style)
+                    for span in text.spans
+                }
+
+            # from the left to the right end of the seek bar, with equal gaps
+            line = label.render().plain
+            self.assertEqual(
+                re.split(r" {2,}", line), ["Stereo", "AAC", "64 kbps", "44.1 kHz"]
+            )
+            self.assertEqual(len(line), app.query_one("#np-progress").size.width)
+            gaps = [len(gap) for gap in re.findall(r" {2,}", line)]
+            self.assertLessEqual(max(gaps) - min(gaps), 1)
+            self.assertEqual(styles()["Stereo"], AudioFormat.STYLES["stereo"])
+
+            await pilot.press("n")
+            await pilot.pause()
+            self.assertEqual(styles()["MONO"], AudioFormat.STYLES["mono"])
+
+            # wraps if there is not enough space
+            await pilot.resize_terminal(80, 24)
+            await pilot.pause()
+            app.backend.audio_format = "HE-AACv2, 128 kbps, 44.1 kHz, mono"
+            app.backend.on_time()
+            await pilot.pause()
+            rows = label.render().plain.split("\n")
+            self.assertEqual(
+                [row.split(maxsplit=1) for row in rows],
+                [["MONO", "HE-AACv2"], ["128", "kbps" + rows[1][8:]]],
+            )
+            self.assertEqual(rows[0].index("HE-AACv2"), rows[1].index("44.1 kHz"))
+            self.assertEqual(label.size.height, 2)
+            self.assertTrue(label.parent.region.contains_region(label.region))
+
+            app.backend.audio_format = ""
+            app.backend.on_time()
+            self.assertEqual(label.render().plain, "")
 
     async def test_seeking(self):
         app = self.make_demo_app()

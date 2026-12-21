@@ -76,9 +76,10 @@ MANAGED_FORMATS: dict[str, str] = {
     "format_msg_err": "!E! %s",
     "format_msg_question": "!Q! %s",
     "format_msg_list": "!L! %s",
-    # %b (downloaded up to) only exists if pianobar supports seeking; other
+    # %b (downloaded up to) and %f (audio format) only exist in the included
+    # pianobar; other
     # versions print it literally.
-    "format_time": "%e/%t/%b",
+    "format_time": "%e/%t/%b/%f",
     "format_list_song": "%i) %a - %t",
     # pianobar prints these two with format_msg_nowplaying
     "format_nowplaying_song": "%t - %a",

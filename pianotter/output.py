@@ -15,6 +15,8 @@ Event kinds emitted:
                  ``time`` or ``raw``
 ``time``         ``(elapsed_seconds, total_seconds)`` from a time update, followed
                  by ``downloaded_seconds`` if pianobar supports seeking
+``format``       description of the audio stream like ``AAC, 64 kbps, 44.1 kHz,
+                 mono`` with every time update, empty if not known yet
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ MARKERS = {
     "!T! ": "time",
 }
 
-_TIME_RE = re.compile(r"^(\d+):(\d+)/(\d+):(\d+)(?:/(?:(\d+):(\d+)|%b))?$")
+_TIME_RE = re.compile(r"^(\d+):(\d+)/(\d+):(\d+)(?:/(?:(\d+):(\d+)|%b))?(?:/(.*))?$")
 _STATION_LINE_RE = re.compile(r"^\s*(\d+)\) (.*)$")
 
 
@@ -142,6 +144,9 @@ class OutputParser:
                                 match.group(6)
                             )
                             self.emit("time", elapsed, total, buffered)
+                        # other versions of pianobar print %f literally
+                        if match.group(7) not in (None, "%f"):
+                            self.emit("format", match.group(7).strip())
                         return
                 self.emit("line", kind, body)
                 return

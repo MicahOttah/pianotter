@@ -479,7 +479,11 @@ class Fake:
                         minutes, seconds = divmod(self.elapsed, 60)
                         total = SONGS[self.song_index % len(SONGS)][3]
                         tmin, tsec = divmod(total, 60)
-                        buffered = "00:50" if self.can_seek else "%b"
+                        buffered = (
+                            "00:50/AAC, 64 kbps, 44.1 kHz, mono"
+                            if self.can_seek
+                            else "%b/%f"
+                        )
                         self.out(
                             f"\x1b[2K!T! {minutes:02d}:{seconds:02d}/{tmin:02d}:{tsec:02d}/{buffered}\r"
                         )

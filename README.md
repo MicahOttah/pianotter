@@ -75,6 +75,9 @@ Other options:
   - Add music to the current station, rename and delete the current station,
     edit QuickMix selections, create a station from the current song or
     artist, add a shared station by ID.
+- **Audio format** of the current song below the progress bar: channels, codec,
+  bitrate and sample rate. This is what the decoder finds in the stream, not
+  what Pandora calls it. Stereo is shown in green, mono in red. Needs the included pianobar.
 - **History pane**
   - Persistent play history (time, title, artist, station, rating) stored as
     JSON under the user state directory.
@@ -207,7 +210,7 @@ station list output, which also tells the TUI which station is QuickMix.
 
 The original pianobar cannot seek, so Pianotter comes with a modified one in
 `pianotter/bin`. It has an `act_songseek` command and reports the download
-status through `%b` in `format_time`.
+status through `%b` in `format_time`, and the audio format through `%f`.
 
 - Click the progress bar or press `,` / `.` to change the position.
 - The part of the bar that has been downloaded is shaded. Selecting a later
@@ -266,7 +269,7 @@ Build an RPM package for Fedora and similar distributions (requires `rpmbuild`):
 
 ```sh
 tools/build_rpm.sh
-sudo dnf install ./dist/pianotter-0.1.2-1.x86_64.rpm
+sudo dnf install ./dist/pianotter-0.1.3-1.x86_64.rpm
 ```
 
 On Windows, `tools/install.ps1` copies `pianotter.pyz` and writes a
@@ -281,7 +284,7 @@ Run the test suite with the standard library test runner:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 80 tests covering config parsing and generation, the stdout
+The suite has 82 tests covering config parsing and generation, the stdout
 parser, event payload parsing, album art fetching/decoding/rendering (with
 injected fetchers and decoders), terminal image protocol detection and
 encoders (Kitty placeholders/sequences, Sixel round-trip decoding, iTerm2

@@ -65,6 +65,8 @@ class Backend:
         # Set once pianobar reports how much of a song has been downloaded.
         self.can_seek = False
         self.buffered: int | None = None
+        # like "AAC, 64 kbps, 44.1 kHz, mono", empty if not known
+        self.audio_format = ""
         self.paused = False
         self.volume = 0
         self.wizard: WizardState | None = None
@@ -195,6 +197,7 @@ class Backend:
         self.duration = song.duration
         self.elapsed = 0
         self.buffered = None
+        self.audio_format = ""
         self.paused = False
 
     def _set_wizard(self, wizard: WizardState | None) -> None:
@@ -663,6 +666,7 @@ class PianobarBackend(Backend):
         self.duration = 0
         self.can_seek = False
         self.buffered = None
+        self.audio_format = ""
         self.paused = False
         self.wizard = None
         self._awaiting_initial = False
@@ -804,6 +808,10 @@ class PianobarBackend(Backend):
                 self.can_seek = True
                 self.buffered = int(args[2])  # type: ignore[arg-type]
             self.on_time()
+        elif kind == "format":
+            if self.audio_format != str(args[0]):
+                self.audio_format = str(args[0])
+                self.on_time()
 
     _KNOWN_PROMPTS = (
         "Is this an [a]rtist or [t]rack name? ",
@@ -1387,6 +1395,10 @@ _DEMO_SONGS = [
 
 # Seconds of music a demo song "downloads" per second.
 DEMO_DOWNLOAD_SPEED = 20
+DEMO_FORMATS = (
+    "AAC, 64 kbps, 44.1 kHz, stereo",
+    "AAC, 64 kbps, 44.1 kHz, mono",
+)
 
 
 class DemoBackend(Backend):
@@ -1400,6 +1412,7 @@ class DemoBackend(Backend):
         self._stopping = False
         self._station_songs: dict[str, list[Song]] = {}
         self._station_cycle: dict[str, int] = {}
+        self._songs_played = 0
         self._reset_catalog()
 
     def _reset_catalog(self) -> None:
@@ -1486,6 +1499,11 @@ class DemoBackend(Backend):
             raise
 
     # -- demo helpers -----------------------------------------------------
+
+    def _set_song(self, song: Song, queue: list[Song]) -> None:
+        super()._set_song(song, queue)
+        self.audio_format = DEMO_FORMATS[self._songs_played % len(DEMO_FORMATS)]
+        self._songs_played += 1
 
     def _next_song_for(self, station: str) -> Song:
         if station == "QuickMix":

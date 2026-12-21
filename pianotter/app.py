@@ -52,7 +52,13 @@ from .options import CONFIG_OPTIONS, NETWORK, PLAYBACK, SERVER
 from .paths import Paths
 from .pconfig import PianobarConfig, update_config_from_values
 from .terminal_image import ImageConfig
-from .widgets import ActivityLog, AlbumArt, CompactButton as Button, SeekBar
+from .widgets import (
+    ActivityLog,
+    AlbumArt,
+    AudioFormat,
+    CompactButton as Button,
+    SeekBar,
+)
 
 CSS_PATH_TEXT = "style.tcss"
 
@@ -204,6 +210,7 @@ class Pianotter(App):
                                     yield Static("", id="np-rating")
                                     yield Static("", id="np-time")
                                     yield SeekBar(id="np-progress")
+                                    yield AudioFormat(id="np-format")
                             with Horizontal(id="np-controls"):
                                 yield Button("Pause", id="btn-pause")
                                 yield Button("Next", id="btn-next")
@@ -772,6 +779,9 @@ class Pianotter(App):
         backend = self.backend
         try:
             widget = self._q("#np-time", Static)
+            self._q("#np-format", AudioFormat).update(
+                backend.audio_format if backend.song else ""
+            )
         except Exception:
             return
         if backend.song is None or backend.duration <= 0:

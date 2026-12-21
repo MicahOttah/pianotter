@@ -188,6 +188,11 @@ TabbedContent ContentSwitcher {
     padding: 0;
 }
 
+#np-format {
+    height: 2;
+    width: 1fr;
+}
+
 #np-controls,
 #np-controls2 {
     height: 1;
