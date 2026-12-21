@@ -84,6 +84,21 @@ class AppTestBase(unittest.IsolatedAsyncioTestCase):
         return Pianotter(backend, self.paths, art_loader=art_loader)
 
 
+def contrast(first, second):
+    """WCAG contrast ratio of two Rich colours."""
+
+    def luminance(color):
+        channels = [value / 255 for value in color.get_truecolor()]
+        red, green, blue = (
+            value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+            for value in channels
+        )
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    dark, light = sorted((luminance(first), luminance(second)))
+    return (light + 0.05) / (dark + 0.05)
+
+
 class DemoAppTests(AppTestBase):
     async def test_player_controls_and_overlays(self):
         app = self.make_demo_app()
@@ -472,6 +487,26 @@ class DemoAppTests(AppTestBase):
             self.assertEqual(rows[2][4:].strip(), "Station 0")
             self.assertTrue(stations.show_vertical_scrollbar)
             self.assertEqual(stations.scrollbar_size_vertical, 1)
+
+    async def test_selected_station_is_readable(self):
+        app = self.make_demo_app()
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.press("f")
+            await pilot.pause()
+            stations = app.query_one("#station-list", OptionList)
+            stations.highlighted = [s.name for s in app.backend.stations].index(
+                app.backend.current_station
+            )
+            await pilot.pause()
+            row = stations.render_line(stations.highlighted)
+            seen = {}
+            for segment in row:
+                if segment.text.strip() and segment.style.bgcolor:
+                    seen[segment.text.strip()] = contrast(
+                        segment.style.color, segment.style.bgcolor
+                    )
+            self.assertGreaterEqual(seen[app.backend.current_station], 7)
+            self.assertGreaterEqual(seen["●"], 3)
 
     async def test_seeking(self):
         app = self.make_demo_app()

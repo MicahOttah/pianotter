@@ -227,9 +227,10 @@ TabbedContent ContentSwitcher {
     color: #f0f4ff;
 }
 
+/* the colours of names and symbols have to stay readable on this */
 #station-list:focus > .option-list--option-highlighted {
-    background: #7aa2f7;
-    color: #0d1017;
+    background: #2a4270;
+    color: #f0f4ff;
 }
 
 .button-row {
