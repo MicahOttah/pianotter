@@ -12,7 +12,7 @@ Event kinds emitted:
                  ``!Q!`` is seen (text after the marker)
 ``line``         a complete line, as ``(kind, text)`` where kind is one of
                  ``question``, ``info``, ``error``, ``list``, ``playing``,
-                 ``station``, ``time`` or ``raw``
+                 ``time`` or ``raw``
 ``time``         ``(elapsed_seconds, total_seconds)`` from a time update, followed
                  by ``downloaded_seconds`` if pianobar supports seeking
 """
@@ -28,7 +28,6 @@ MARKERS = {
     "!E! ": "error",
     "!L! ": "list",
     "!N! ": "playing",
-    "!S! ": "station",
     "!T! ": "time",
 }
 

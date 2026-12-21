@@ -189,7 +189,7 @@ generated from your real `~/.config/pianobar/config` on every launch:
 - Key bindings (`act_*`) are pinned to pianobar's defaults so FIFO commands
   mean the same thing regardless of your own bindings.
 - Message formats are replaced with simple `!I!`, `!E!`, `!Q!`, `!L!`,
-  `!T!`, `!N!`, `!S!` markers so the stdout reader can reliably recognise
+  `!T!`, `!N!` markers so the stdout reader can reliably recognise
   prompts, lists, errors, explanations and clock updates.
 
 Your own config file is only modified when you press Save in Settings.
@@ -281,7 +281,7 @@ Run the test suite with the standard library test runner:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 77 tests covering config parsing and generation, the stdout
+The suite has 78 tests covering config parsing and generation, the stdout
 parser, event payload parsing, album art fetching/decoding/rendering (with
 injected fetchers and decoders), terminal image protocol detection and
 encoders (Kitty placeholders/sequences, Sixel round-trip decoding, iTerm2

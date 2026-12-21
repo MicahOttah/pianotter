@@ -932,13 +932,8 @@ class PianobarBackend(Backend):
             if body and not body.startswith("Seek to:"):
                 self.log("cmd", body)
         elif kind == "playing":
-            body = text.strip()
-            if body:
-                self.log("info", body)
-        elif kind == "station":
-            body = text.strip()
-            if body:
-                self.log("info", body)
+            # songs and stations are logged when their events arrive
+            pass
         elif kind == "raw":
             cleaned = text.strip()
             if self._pending_debug is not None and re.match(

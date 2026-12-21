@@ -80,8 +80,9 @@ MANAGED_FORMATS: dict[str, str] = {
     # versions print it literally.
     "format_time": "%e/%t/%b",
     "format_list_song": "%i) %a - %t",
-    "format_nowplaying_song": "!N! %t - %a",
-    "format_nowplaying_station": "!S! %n",
+    # pianobar prints these two with format_msg_nowplaying
+    "format_nowplaying_song": "%t - %a",
+    "format_nowplaying_station": "%n",
 }
 
 

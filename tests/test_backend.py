@@ -507,6 +507,18 @@ class FakeBackendTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await wait_until(lambda: 1 <= backend.elapsed < 50))
         self.assertFalse(any("Seek to" in text for _, text in backend.logs_seen))
 
+    async def test_song_and_station_are_logged_once(self):
+        backend = await self.start_playing()
+        self.assertTrue(
+            await wait_until(
+                lambda: any("Now playing" in text for _, text in backend.logs_seen)
+            )
+        )
+        logs = [text for _, text in backend.logs_seen]
+        self.assertFalse([text for text in logs if "!N!" in text or "!S!" in text])
+        title = backend.song.title
+        self.assertEqual(len([text for text in logs if title in text]), 1)
+
     async def test_seek_unsupported(self):
         backend = await self.start_playing()
         self.assertFalse(backend.can_seek)

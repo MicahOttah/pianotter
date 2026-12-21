@@ -84,6 +84,11 @@ class Fake:
     def info(self, text: str) -> None:
         self.out(f"\x1b[2K!I! {text}")
 
+    def playing(self, text: str) -> None:
+        # used for songs and stations, which also have formats of their own
+        message = cfg["format_msg_nowplaying"].replace("%s", text)
+        self.out(f"\x1b[2K{message}\n")
+
     def error(self, text: str) -> None:
         self.out(f"\x1b[2K!E! {text}")
 
@@ -223,13 +228,14 @@ class Fake:
         self.paused = False
         if self.current_station is not None:
             title, artist, _album, _duration = SONGS[self.song_index % len(SONGS)]
-            self.info(f"|>  \"{title}\" by \"{artist}\"\n")
+            text = cfg["format_nowplaying_song"].replace("%t", title)
+            self.playing(text.replace("%a", artist))
             if event:
                 self.emit("songstart")
 
     def switch_station(self, station: str) -> None:
         self.current_station = station
-        self.info(f'Station "{station}" (12345)\n')
+        self.playing(cfg["format_nowplaying_station"].replace("%n", station))
         self.emit("stationfetchplaylist")
         self.start_song()
 

@@ -70,7 +70,6 @@ class OutputParserTests(unittest.TestCase):
             [
                 "\x1b[2K!L!  0) Fake Artist\n",
                 "\x1b[2K!N! Song - Artist\n",
-                "\x1b[2K!S! Station\n",
             ]
         )
         self.assertEqual(
@@ -78,7 +77,6 @@ class OutputParserTests(unittest.TestCase):
             [
                 ("line", "list", " 0) Fake Artist"),
                 ("line", "playing", "Song - Artist"),
-                ("line", "station", "Station"),
             ],
         )
 
