@@ -1,0 +1,8 @@
+.tmp/
+__pycache__/
+*.pyc
+*.pyo
+# build output, see tools/build.py
+/dist/
+# source of the included pianobar, a git repository of its own
+/pianobar/

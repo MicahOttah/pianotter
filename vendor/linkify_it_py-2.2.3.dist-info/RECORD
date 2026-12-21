@@ -1,0 +1,12 @@
+linkify_it/__init__.py,sha256=8wWwviYiol4MN8brl3iJ19H0-qerMCY2dh6jh1YpZNY,111
+linkify_it/_ucre_data.py,sha256=oPqUs8fkACWTd8IVZjcYZ4e1RjhLcGAfUB1GzwpEp7E,3191
+linkify_it/main.py,sha256=3yVMvYYg4gsFsTwNfRacc7CvwqWoaKIsGc6msqmuh0c,25668
+linkify_it/tlds.py,sha256=oiIQOb7vdyQjcZSsO9HlEw4roC1ibeDPyN8cJuq_XJs,20792
+linkify_it/ucre.py,sha256=6fzdZ9IsDgW5H-w4Y-neE3jOtXw7d5G1V47UMzmiNDo,8199
+linkify_it_py-2.2.3.dist-info/INSTALLER,sha256=zuuue4knoyJ-UwPPXg8fezS7VCrXJQrAP7zeNuwvFQg,4
+linkify_it_py-2.2.3.dist-info/METADATA,sha256=eMsaDXcqBLx4XtULBadYMxe8BQ76mEphTJJxh-WbeO4,10018
+linkify_it_py-2.2.3.dist-info/RECORD,,
+linkify_it_py-2.2.3.dist-info/REQUESTED,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+linkify_it_py-2.2.3.dist-info/WHEEL,sha256=mOdXR9C3wMVov7cSY8PY-XCzo3SmmWCHvGQr5csJoao,91
+linkify_it_py-2.2.3.dist-info/licenses/LICENSE,sha256=211x9h8PeB9QeN9LagDV08eZ-wu4K89EimiOl2Jhii4,2234
+linkify_it_py-2.2.3.dist-info/top_level.txt,sha256=GX2cfxY-SBCSdp6rvG1YSnI4SQrTxT8tzUFHFvfiM2s,11
