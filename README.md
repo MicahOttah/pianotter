@@ -8,6 +8,8 @@ account and pianobar configuration, and a sleep timer.
 
 ![Pianotter in demo mode, showing the player with an otter playing the saxophone as the album cover](screenshot.png)
 
+[See it playing a real station](screenshot2.png)
+
 The UI is built with [Textual](https://textual.textualize.io/). All Python
 dependencies are pure Python and bundled, so the checkout runs as-is and the
 build script produces a single self-contained executable zipapp.
