@@ -158,7 +158,8 @@ TabbedContent ContentSwitcher {
 }
 
 #np-album {
-    height: 1;
+    height: auto;
+    max-height: 2;
     color: #8b93a7;
     width: 1fr;
 }

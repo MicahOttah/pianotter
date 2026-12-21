@@ -47,6 +47,7 @@ from pianotter.widgets import (
     AudioFormat,
     CompactButton,
     SeekBar,
+    WrappedText,
 )
 
 FAKE = str(ROOT / "tests" / "fake_pianobar.py")
@@ -119,7 +120,7 @@ class DemoAppTests(AppTestBase):
                 pilot, lambda: app.query_one("#album-art", AlbumArt)._art is not None
             )
             self.assertEqual(backend.song.title, "Neon Harbour")
-            title = app.query_one("#np-title", Static)
+            title = app.query_one("#np-title", WrappedText)
             self.assertIn("Neon Harbour", str(title.render()))
             topbar = app.query_one("#topbar-status", Static)
             text = str(topbar.render())
@@ -515,6 +516,52 @@ class DemoAppTests(AppTestBase):
             self.assertGreaterEqual(seen[app.backend.current_station], 7)
             self.assertGreaterEqual(seen["●"], 3)
 
+    async def test_long_track_and_album_names(self):
+        app = self.make_demo_app()
+        async with app.run_test(size=(101, 33)) as pilot:
+            await pilot.pause()
+
+            async def rows(title, album):
+                app.backend.song.title = title
+                app.backend.song.album = album
+                app._refresh_now_playing()
+                await pilot.pause()
+                result = []
+                for name in ("#np-title", "#np-album"):
+                    label = app.query_one(name, WrappedText)
+                    lines = label.render().plain.split("\n")
+                    if label.display:
+                        self.assertEqual(label.size.height, len(lines))
+                        for line in lines:
+                            self.assertLessEqual(len(line), label.size.width)
+                    result.append(lines)
+                # nothing is pushed out of the panel
+                last = app.query_one("#np-format")
+                self.assertEqual(last.size.height, 2)
+                self.assertTrue(last.parent.region.contains_region(last.region))
+                return result
+
+            app.backend.song.rating = 1
+            self.assertEqual(
+                await rows("Song [Live]", ""), [["Song [Live]"], [""]]
+            )
+            # the longest names that fit are complete
+            title = "A long title that needs three rows because it goes on and on, really on"
+            album = "Women in Technology (25th Anniversary Edition)"
+            wrapped = await rows(title, album)
+            self.assertEqual([len(lines) for lines in wrapped], [3, 2])
+            self.assertEqual([" ".join(lines) for lines in wrapped], [title, album])
+            # longer ones are cut off visibly
+            wrapped = await rows(title * 3, album * 3)
+            self.assertEqual([len(lines) for lines in wrapped], [3, 2])
+            for lines in wrapped:
+                self.assertTrue(lines[-1].endswith("…"))
+
+            await pilot.resize_terminal(80, 24)
+            await pilot.pause()
+            wrapped = await rows(title * 3, album)
+            self.assertTrue(wrapped[0][-1].endswith("…"))
+
     async def test_audio_format(self):
         app = self.make_demo_app()
         async with app.run_test(size=(110, 34)) as pilot:
@@ -717,8 +764,9 @@ class FakePianobarAppTests(AppTestBase):
             self.assertEqual(feedback[-1], "Midnight Cassette - Neon Harbour")
             art = app.query_one("#album-art", AlbumArt)._art
             self.assertEqual(art.data, bytes([10, 20, 30] * 16))
-            title = str(app.query_one("#np-title", Static).render())
-            self.assertIn("Neon Harbour", title)
+            # not visible, the settings are still shown
+            title = app.query_one("#np-title", WrappedText).text
+            self.assertEqual(title, "Neon Harbour")
             artist = str(app.query_one("#np-artist", Static).render())
             self.assertIn("Midnight Cassette", artist)
             self.assertIn(

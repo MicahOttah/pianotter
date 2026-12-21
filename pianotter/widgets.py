@@ -464,6 +464,41 @@ class SeekBar(Widget):
         )
 
 
+class WrappedText(Widget):
+    """Text that ends with an ellipsis if it needs more rows than max-height."""
+
+    def __init__(self, text: str = "", **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.text = text
+
+    def update(self, text: str) -> None:
+        if text != self.text:
+            self.text = text
+            self.refresh(layout=True)
+
+    def _rows(self, width: int) -> list[Text]:
+        limit = self.styles.max_height
+        rest = " ".join(self.text.split())
+        rows: list[Text] = []
+        while rest and width > 0:
+            if limit is not None and len(rows) + 1 >= limit.value:
+                last = Text(rest)
+                last.truncate(width, overflow="ellipsis")
+                rows.append(last)
+                break
+            row = Text(rest).wrap(self.app.console, width)[0]
+            row.rstrip()
+            rows.append(row)
+            rest = rest[len(row) :].lstrip()
+        return rows or [Text("")]
+
+    def get_content_height(self, container, viewport, width: int) -> int:
+        return len(self._rows(width))
+
+    def render(self) -> Text:
+        return Text("\n", no_wrap=True).join(self._rows(self.size.width))
+
+
 class AudioFormat(Widget):
     """Spreads ``AAC, 64 kbps, 44.1 kHz, mono`` evenly over its width."""
 

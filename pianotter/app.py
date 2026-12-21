@@ -58,6 +58,7 @@ from .widgets import (
     AudioFormat,
     CompactButton as Button,
     SeekBar,
+    WrappedText,
 )
 
 CSS_PATH_TEXT = "style.tcss"
@@ -203,9 +204,9 @@ class Pianotter(App):
                                         sequence_writer=self._image_writer,
                                     )
                                 with Vertical(id="np-meta"):
-                                    yield Static("Nothing playing", id="np-title")
+                                    yield WrappedText("Nothing playing", id="np-title")
                                     yield Static("", id="np-artist")
-                                    yield Static("", id="np-album")
+                                    yield WrappedText(id="np-album")
                                     yield Static("", id="np-station")
                                     yield Static("", id="np-rating")
                                     yield Static("", id="np-time")
@@ -699,9 +700,9 @@ class Pianotter(App):
     def _refresh_now_playing(self) -> None:
         backend = self.backend
         song = backend.song
-        title = self._q("#np-title", Static)
+        title = self._q("#np-title", WrappedText)
         artist = self._q("#np-artist", Static)
-        album = self._q("#np-album", Static)
+        album = self._q("#np-album", WrappedText)
         station = self._q("#np-station", Static)
         rating = self._q("#np-rating", Static)
         if song is None or not song.has_metadata:
@@ -726,13 +727,11 @@ class Pianotter(App):
             self._cancel_art_task()
             return
 
-        title.update(f"[bold #f0f4ff]{rich_escape(song.title or 'Unknown title')}[/]")
+        title.update(song.title or "Unknown title")
         artist.update(
             f"[bold #7aa2f7]{rich_escape(song.artist or 'Unknown artist')}[/]"
         )
-        album.update(
-            f"[#8b93a7]{rich_escape(song.album)}[/]" if song.album else ""
-        )
+        album.update(song.album or "")
         station_parts = []
         if backend.current_station:
             station_parts.append(
