@@ -52,6 +52,7 @@ def parse_song(fields: dict[str, str], suffix: str = "") -> Song:
         cover_art=_get_song_field(fields, "coverArt", suffix),
         rating=_to_int(_get_song_field(fields, "rating", suffix), 0),
         detail_url=_get_song_field(fields, "detailUrl", suffix),
+        pandora_id=_get_song_field(fields, "pandoraId", suffix),
         duration=duration,
         song_station=fields.get("songStationName", ""),
     )
@@ -65,7 +66,10 @@ def parse_queue(fields: dict[str, str]) -> list[Song]:
         suffix = f"Next{index}"
         if not any(
             f"{key}{suffix}" in fields
-            for key in ("title", "artist", "album", "coverArt", "detailUrl")
+            for key in (
+                "title", "artist", "album", "coverArt", "detailUrl",
+                "pandoraId",
+            )
         ):
             break
         song = parse_song(fields, suffix)

@@ -221,6 +221,22 @@ class Backend:
         self._save_app_state()
         self.notify_state()
 
+    @property
+    def lyrics_enabled(self) -> bool:
+        return bool(self.app_state.get("lyrics_enabled", False))
+
+    def set_lyrics_enabled(self, enabled: bool) -> None:
+        self.app_state["lyrics_enabled"] = bool(enabled)
+        save_state(self.paths.app_state_file, self.app_state)
+
+    @property
+    def lyrics_saved_credentials(self) -> bool:
+        return bool(self.app_state.get("lyrics_saved_credentials", False))
+
+    def set_lyrics_saved_credentials(self, enabled: bool) -> None:
+        self.app_state["lyrics_saved_credentials"] = bool(enabled)
+        save_state(self.paths.app_state_file, self.app_state)
+
     def clear_history(self) -> None:
         self.history = []
         save_history(self.paths.history_file, self.history)

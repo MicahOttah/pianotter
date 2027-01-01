@@ -32,6 +32,7 @@ class EventParsingTests(unittest.TestCase):
             "coverArt=http://img/a.jpg\n"
             "rating=1\n"
             "detailUrl=http://detail/a\n"
+            "pandoraId=TR:111\n"
             "songDuration=214\n"
             "artistNext0=Artist B\n"
             "titleNext0=Title B\n"
@@ -39,6 +40,7 @@ class EventParsingTests(unittest.TestCase):
             "coverArtNext0=\n"
             "ratingNext0=0\n"
             "detailUrlNext0=http://detail/b\n"
+            "pandoraIdNext0=TR:222\n"
             "songDurationNext0=198\n"
             "artistNext1=Artist C\n"
             "titleNext1=Title C\n"
@@ -53,10 +55,13 @@ class EventParsingTests(unittest.TestCase):
         self.assertEqual(song.rating, 1)
         self.assertEqual(song.duration, 214)
         self.assertEqual(song.detail_url, "http://detail/a")
+        self.assertEqual(song.pandora_id, "TR:111")
         queue = parse_queue(fields)
         self.assertEqual([q.title for q in queue], ["Title B", "Title C"])
         self.assertEqual(queue[0].duration, 198)
+        self.assertEqual(queue[0].pandora_id, "TR:222")
         self.assertEqual(queue[1].duration, 0)
+        self.assertEqual(queue[1].pandora_id, "")
 
     def test_song_with_weird_values(self):
         fields = parse_payload("title=A=B\nrating=notanint\nsongDuration=\n")

@@ -26,6 +26,7 @@ class Song:
     cover_art: str = ""
     rating: int = RATING_NONE
     detail_url: str = ""
+    pandora_id: str = ""
     duration: int = 0
     song_station: str = ""
 
@@ -47,6 +48,7 @@ class Song:
             cover_art=self.cover_art,
             rating=self.rating,
             detail_url=self.detail_url,
+            pandora_id=self.pandora_id,
             duration=self.duration,
             song_station=self.song_station,
         )

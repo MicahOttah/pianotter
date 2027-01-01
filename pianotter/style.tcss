@@ -215,6 +215,20 @@ TabbedContent ContentSwitcher {
     width: 1fr;
 }
 
+#lyrics-scroll {
+    height: 1fr;
+    width: 1fr;
+    background: transparent;
+    padding: 0;
+    border: none;
+}
+
+.lyrics-text {
+    height: auto;
+    width: 1fr;
+    color: #c9d1e0;
+}
+
 #station-panel {
     height: 1fr;
 }
@@ -585,6 +599,33 @@ ModalScreen {
 #debug-list {
     height: 1fr;
     max-height: 18;
+}
+
+/* ---- Lyrics mode: give the lyrics panel more rows ---------------- */
+
+.lyrics-mode #np-top {
+    height: 11;
+}
+
+.lyrics-mode #np-art-wrap {
+    width: 22;
+    height: 11;
+}
+
+.lyrics-mode #np-meta {
+    height: 11;
+}
+
+.lyrics-mode #np-format {
+    height: 1;
+}
+
+.lyrics-mode #np-time {
+    margin-top: 0;
+}
+
+.lyrics-mode #queue-panel {
+    min-height: 7;
 }
 
 /* ---- Responsive tweaks (classes applied by the app on resize) ------- */

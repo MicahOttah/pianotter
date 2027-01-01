@@ -123,11 +123,13 @@ class Fake:
                     "coverArt": "",
                     "rating": str(self.rating),
                     "detailUrl": "https://example.invalid/song",
+                    "pandoraId": f"TR:{200000 + self.song_index % len(SONGS)}",
                     "songDuration": str(duration),
                 }
             )
             for offset in range(1, 4):
-                nt, na, nalb, nd = SONGS[(self.song_index + offset) % len(SONGS)]
+                index = (self.song_index + offset) % len(SONGS)
+                nt, na, nalb, nd = SONGS[index]
                 suffix = f"Next{offset - 1}"
                 fields.update(
                     {
@@ -137,6 +139,7 @@ class Fake:
                         f"coverArt{suffix}": "",
                         f"rating{suffix}": "0",
                         f"detailUrl{suffix}": "https://example.invalid/song",
+                        f"pandoraId{suffix}": f"TR:{200000 + index}",
                         f"songDuration{suffix}": str(nd),
                     }
                 )

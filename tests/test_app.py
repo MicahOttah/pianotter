@@ -1,4 +1,5 @@
 import asyncio
+import json
 import re
 import shutil
 import sys
@@ -26,6 +27,7 @@ from textual.widgets import (
 from pianotter.app import Pianotter
 from pianotter.artwork import Artwork
 from pianotter.backend import DemoBackend, PianobarBackend
+from pianotter.lyrics import LyricsResult
 from pianotter.modals import (
     ChoiceModal,
     ConfirmModal,
@@ -619,14 +621,20 @@ class DemoAppTests(AppTestBase):
             self.assertIn(SeekBar.BUFFERED, styles)
             self.assertEqual(len(bar.render().plain), bar.size.width)
 
-            before = backend.elapsed
+            # Freeze the demo clock so the seek keys are the only changes.
+            backend.pause()
+            await pilot.pause()
+            backend.elapsed = 0
+            backend.on_time()
             await pilot.press("full_stop")
-            self.assertIn(backend.elapsed - before, (10, 11))
+            self.assertEqual(backend.elapsed, 10)
             await pilot.press("comma")
             await pilot.press("comma")
-            self.assertLess(backend.elapsed, 3)
+            self.assertEqual(backend.elapsed, 0)
 
-            # not downloaded yet
+            # Not downloaded yet (still paused so the demo clock does not
+            # finish the download during the simulated click).
+            backend.buffered = 20
             await pilot.click("#np-progress", offset=(bar.size.width // 2, 0))
             await pilot.pause()
             self.assertAlmostEqual(
@@ -636,15 +644,19 @@ class DemoAppTests(AppTestBase):
             time_text = app.query_one("#np-time", Static)
             self.assertIn("Buffering", str(time_text.render()))
             position = backend.elapsed
+            backend.resume()
+            await pilot.pause()
             await self.wait_for(
-                pilot, lambda: backend.elapsed > position, timeout=10
+                pilot, lambda: backend.elapsed > position, timeout=20
             )
             self.assertNotIn("Buffering", str(time_text.render()))
 
+            backend.pause()
+            await pilot.pause()
             backend.can_seek = False
             position = backend.elapsed
             await pilot.press("full_stop")
-            self.assertLess(backend.elapsed, position + 5)
+            self.assertEqual(backend.elapsed, position)
 
     async def test_sleep_timer_and_station_from_song(self):
         app = self.make_demo_app()
@@ -716,6 +728,231 @@ class DemoAppTests(AppTestBase):
             )
 
 
+class LyricsAppTests(AppTestBase):
+    async def test_toggle_default_off_and_lyrics_panel(self):
+        app = self.make_demo_app()
+        async with app.run_test(size=(110, 30)) as pilot:
+            backend = app.backend
+            await self.wait_for(
+                pilot, lambda: backend.status == "playing" and backend.song is not None
+            )
+            self.assertFalse(app._lyrics_enabled)
+            self.assertFalse(backend.lyrics_enabled)
+            self.assertFalse(app.query_one("#set-lyrics", Switch).value)
+            self.assertFalse(
+                app.query_one("#set-lyrics-account", Switch).value
+            )
+            self.assertEqual(
+                str(app.query_one("#queue-title", Static).render()), "UP NEXT"
+            )
+            self.assertNotIn(
+                "hidden", app.query_one("#queue-list").classes
+            )
+            self.assertIn(
+                "hidden", app.query_one("#lyrics-scroll").classes
+            )
+
+            # Turn lyrics on from the Settings > Lyrics switch.
+            await pilot.press("3")
+            await pilot.pause()
+            tabs = app.query_one("#settings-tabs", TabbedContent)
+            tabs.active = "settings-lyrics"
+            await pilot.pause()
+            await pilot.click("#set-lyrics")
+            await self.wait_for(
+                pilot,
+                lambda: app._lyrics_enabled
+                and app._lyrics_result is not None
+                and "Lights across the water"
+                in str(app.query_one("#lyrics-text", Static).render()),
+                label="lyrics shown",
+            )
+            self.assertTrue(backend.lyrics_enabled)
+            await pilot.press("1")
+            await pilot.pause()
+            self.assertEqual(
+                str(app.query_one("#queue-title", Static).render()), "LYRICS"
+            )
+            self.assertIn(
+                "hidden", app.query_one("#queue-list").classes
+            )
+            self.assertIn(
+                "hidden", app.query_one("#queue-count").classes
+            )
+            self.assertNotIn(
+                "hidden", app.query_one("#lyrics-scroll").classes
+            )
+            self.assertIn("lyrics-mode", app.screen.classes)
+            self.assertEqual(
+                str(app.query_one("#lyrics-meta", Static).render()),
+                "LyricFind",
+            )
+            lyrics = str(app.query_one("#lyrics-text", Static).render())
+            self.assertIn("LyricFind", lyrics)
+            self.assertIn("Songwriters: Pianotter demo", lyrics)
+            state = json.loads(
+                self.paths.demo_paths().app_state_file.read_text()
+            )
+            self.assertTrue(state["lyrics_enabled"])
+            self.assertFalse(
+                state.get("lyrics_saved_credentials", False)
+            )
+
+            # A song without lyrics shows the empty message.
+            await pilot.press("n")
+            await self.wait_for(
+                pilot,
+                lambda: backend.song.title == "Paper Lanterns"
+                and "No lyrics available"
+                in str(app.query_one("#lyrics-text", Static).render()),
+                label="no lyrics message",
+            )
+
+            # Turning the toggle off restores Up Next.
+            app.query_one("#set-lyrics", Switch).value = False
+            await self.wait_for(
+                pilot, lambda: not app._lyrics_enabled
+            )
+            await pilot.pause()
+            self.assertEqual(
+                str(app.query_one("#queue-title", Static).render()), "UP NEXT"
+            )
+            self.assertNotIn(
+                "hidden", app.query_one("#queue-list").classes
+            )
+            self.assertIn(
+                "hidden", app.query_one("#lyrics-scroll").classes
+            )
+            state = json.loads(
+                self.paths.demo_paths().app_state_file.read_text()
+            )
+            self.assertFalse(state["lyrics_enabled"])
+
+            # The saved-account toggle persists too and defaults to off.
+            app.query_one("#set-lyrics-account", Switch).value = True
+            await self.wait_for(
+                pilot, lambda: app._lyrics_saved_credentials
+            )
+            self.assertTrue(backend.lyrics_saved_credentials)
+            state = json.loads(
+                self.paths.demo_paths().app_state_file.read_text()
+            )
+            self.assertTrue(state["lyrics_saved_credentials"])
+            # Leave both toggles on for the persistence check below.
+            app.query_one("#set-lyrics", Switch).value = True
+            await self.wait_for(pilot, lambda: app._lyrics_enabled)
+
+        # A fresh app on the same state has both switches restored.
+        backend = DemoBackend(self.paths.demo_paths())
+        app2 = Pianotter(backend, self.paths.demo_paths())
+        async with app2.run_test(size=(110, 30)) as pilot:
+            await pilot.pause()
+            self.assertTrue(app2._lyrics_enabled)
+            self.assertTrue(app2._lyrics_saved_credentials)
+            self.assertTrue(app2.query_one("#set-lyrics", Switch).value)
+            self.assertTrue(
+                app2.query_one("#set-lyrics-account", Switch).value
+            )
+            self.assertEqual(
+                str(app2.query_one("#queue-title", Static).render()), "LYRICS"
+            )
+
+    async def test_fake_lyrics_client_auth_switch_and_song_changes(self):
+        class FakeLyrics:
+            def __init__(self):
+                self.calls = []
+                self.responses = {}
+
+            def fetch(
+                self,
+                song,
+                return_explicit=True,
+                use_saved_credentials=False,
+            ):
+                self.calls.append(
+                    (song.title, song.pandora_id, use_saved_credentials)
+                )
+                return self.responses.get(
+                    song.title, LyricsResult("none")
+                )
+
+        fake = FakeLyrics()
+        fake.responses["Neon Harbour"] = LyricsResult(
+            "ok",
+            text="First line\nSecond line",
+            credits="Songwriters: Tester",
+            track_id="TR:1",
+            auth="anonymous",
+        )
+        fake.responses["Paper Lanterns"] = LyricsResult(
+            "ok",
+            text="Another song",
+            credits="",
+            track_id="TR:2",
+            auth="account",
+        )
+        fake.responses["Golden Static"] = LyricsResult(
+            "error", error="Could not load lyrics."
+        )
+        backend = DemoBackend(self.paths.demo_paths())
+        backend.set_lyrics_enabled(True)
+        app = Pianotter(
+            backend, self.paths.demo_paths(), lyrics_client=fake
+        )
+        async with app.run_test(size=(110, 30)) as pilot:
+            await self.wait_for(
+                pilot,
+                lambda: backend.status == "playing"
+                and backend.song is not None
+                and app._lyrics_result is not None,
+                label="initial lyrics",
+            )
+            self.assertEqual(fake.calls[-1][0], "Neon Harbour")
+            self.assertFalse(fake.calls[-1][2])
+            text = str(app.query_one("#lyrics-text", Static).render())
+            self.assertIn("First line", text)
+            self.assertIn("Songwriters: Tester", text)
+
+            # Enabling account auth clears the cache and refetches.
+            app.query_one("#set-lyrics-account", Switch).value = True
+            await self.wait_for(
+                pilot,
+                lambda: len(fake.calls) >= 2
+                and fake.calls[-1][2] is True
+                and app._lyrics_result is not None,
+                label="account refetch",
+            )
+            self.assertTrue(backend.lyrics_saved_credentials)
+
+            await pilot.press("n")
+            await self.wait_for(
+                pilot,
+                lambda: backend.song.title == "Paper Lanterns"
+                and "Another song"
+                in str(app.query_one("#lyrics-text", Static).render()),
+                label="second song lyrics",
+            )
+            self.assertEqual(fake.calls[-1][0], "Paper Lanterns")
+
+            await pilot.press("n")
+            await self.wait_for(
+                pilot,
+                lambda: backend.song.title == "Golden Static"
+                and "Could not load lyrics"
+                in str(app.query_one("#lyrics-text", Static).render()),
+                label="lyrics error state",
+            )
+            count = len(fake.calls)
+            app.query_one("#set-lyrics", Switch).value = False
+            await self.wait_for(pilot, lambda: not app._lyrics_enabled)
+            await pilot.press("n")
+            await self.wait_for(
+                pilot, lambda: backend.song.title == "Slow Motion Summer"
+            )
+            self.assertEqual(len(fake.calls), count)
+            self.assertNotIn("hidden", app.query_one("#queue-list").classes)
+
+
 class FakePianobarAppTests(AppTestBase):
     async def test_setup_then_choose_station_and_control(self):
         feedback = []
@@ -774,6 +1011,7 @@ class FakePianobarAppTests(AppTestBase):
                 str(app.query_one("#np-station", Static).render()),
             )
             self.assertEqual(len(backend.history), 1)
+            self.assertEqual(backend.song.pandora_id, "TR:200000")
 
             # Love via key updates state and history.
             await pilot.press("dollar_sign")

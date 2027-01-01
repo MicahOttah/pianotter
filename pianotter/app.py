@@ -48,6 +48,13 @@ from .modals import (
     TextPromptModal,
     _station_option_text,
 )
+from .lyrics import (
+    LYRICS_CREDIT,
+    DemoLyricsClient,
+    LyricsResult,
+    PandoraLyricsClient,
+    saved_credentials,
+)
 from .options import CONFIG_OPTIONS, NETWORK, PLAYBACK, SERVER
 from .paths import Paths
 from .pconfig import PianobarConfig, update_config_from_values
@@ -160,6 +167,7 @@ class Pianotter(App):
         art_loader=None,
         image_config: ImageConfig | None = None,
         image_writer=None,
+        lyrics_client=None,
     ) -> None:
         super().__init__()
         self.backend = backend
@@ -170,6 +178,24 @@ class Pianotter(App):
         self._art_cache: dict[str, Artwork] = {}
         self._art_key = ""
         self._art_task: asyncio.Task | None = None
+        if lyrics_client is None:
+            if backend.is_demo:
+                lyrics_client = DemoLyricsClient()
+            else:
+                lyrics_client = PandoraLyricsClient(
+                    credentials=lambda: saved_credentials(
+                        self.paths.pianobar_config
+                    )
+                )
+        self._lyrics_client = lyrics_client
+        self._lyrics_enabled = backend.lyrics_enabled
+        self._lyrics_saved_credentials = backend.lyrics_saved_credentials
+        self._lyrics_cache: dict[tuple[str, bool], LyricsResult] = {}
+        self._lyrics_key = ""
+        self._lyrics_result: LyricsResult | None = None
+        self._lyrics_task: asyncio.Task | None = None
+        self._lyrics_loading = False
+        self._lyrics_sig: tuple | None = None
         self._stations_sig: tuple | None = None
         self._station_names: list[str] = []
         self._history_sig: tuple | None = None
@@ -226,9 +252,16 @@ class Pianotter(App):
                                 yield Button("Explain", id="btn-explain")
                         with Vertical(id="queue-panel", classes="panel"):
                             with Horizontal(classes="panel-head"):
-                                yield Static("UP NEXT", classes="panel-title")
+                                yield Static(
+                                    "UP NEXT",
+                                    classes="panel-title",
+                                    id="queue-title",
+                                )
                                 yield Static("", id="queue-count", classes="panel-meta")
+                                yield Static("", id="lyrics-meta", classes="panel-meta hidden")
                             yield Static("", id="queue-list", classes="panel-body")
+                            with VerticalScroll(id="lyrics-scroll", classes="hidden"):
+                                yield Static("", id="lyrics-text", classes="lyrics-text")
                     with Vertical(id="player-right"):
                         with Vertical(id="station-panel", classes="panel"):
                             with Horizontal(classes="panel-head"):
@@ -386,6 +419,41 @@ class Pianotter(App):
                                     classes="form-select",
                                     compact=True,
                                 )
+                    with TabPane("Lyrics", id="settings-lyrics"):
+                        with VerticalScroll(classes="settings-scroll"):
+                            with Horizontal(classes="form-row"):
+                                yield Static("Show lyrics", classes="form-label")
+                                yield Switch(
+                                    value=self._lyrics_enabled,
+                                    id="set-lyrics",
+                                    classes="form-switch",
+                                )
+                            yield Static(
+                                "Show lyrics for the current song in place of Up Next when "
+                                "Pandora has them. Off by default and saved immediately.",
+                                classes="form-hint",
+                            )
+                            with Horizontal(classes="form-row"):
+                                yield Static(
+                                    "Use saved account", classes="form-label"
+                                )
+                                yield Switch(
+                                    value=self._lyrics_saved_credentials,
+                                    id="set-lyrics-account",
+                                    classes="form-switch",
+                                )
+                            yield Static(
+                                "Sign in to the lyrics service with the email and password "
+                                "(or password_command) saved for pianobar. When off, an "
+                                "anonymous session is used. Falls back to anonymous if the "
+                                "account login fails. Saved immediately.",
+                                classes="form-hint",
+                            )
+                            yield Static(
+                                "Lyrics come from Pandora's lyrics service and are provided "
+                                "by LyricFind when available.",
+                                classes="form-hint",
+                            )
                     with TabPane("Network", id="settings-network"):
                         with VerticalScroll(classes="settings-scroll"):
                             with Horizontal(classes="form-row"):
@@ -471,6 +539,8 @@ class Pianotter(App):
     async def on_unmount(self) -> None:
         if self._art_task is not None:
             self._art_task.cancel()
+        if self._lyrics_task is not None:
+            self._lyrics_task.cancel()
         if not self._stopped:
             self._stopped = True
             try:
@@ -496,6 +566,7 @@ class Pianotter(App):
             width, height = self.size.width, self.size.height
         screen.set_class(height < 28, "compact")
         screen.set_class(width < 96, "narrow")
+        screen.set_class(self._lyrics_enabled, "lyrics-mode")
 
     # ------------------------------------------------------------------
     # Modal helper
@@ -556,6 +627,7 @@ class Pianotter(App):
             self._refresh_all()
         elif name == "songstart":
             self._maybe_update_art()
+            self._maybe_update_lyrics()
         elif name == "song_debug":
             if not self._modal_open():
                 self.push_screen(SongDebugModal(fields.get("text", "")))
@@ -625,6 +697,8 @@ class Pianotter(App):
             self._refresh_history()
             self._refresh_statusbar()
             self._maybe_update_art()
+            self._maybe_update_lyrics()
+            self._refresh_aux_panel()
         except Exception:
             # Widgets may not be mounted yet during early callbacks.
             pass
@@ -1039,6 +1113,200 @@ class Pianotter(App):
             pass
 
     # ------------------------------------------------------------------
+    # Lyrics
+    # ------------------------------------------------------------------
+
+    def _cancel_lyrics_task(self) -> None:
+        if self._lyrics_task is not None and not self._lyrics_task.done():
+            self._lyrics_task.cancel()
+        self._lyrics_task = None
+
+    @staticmethod
+    def _lyrics_key_for(song) -> str:
+        if song.pandora_id:
+            return "id:" + song.pandora_id
+        return "meta:" + "\x1f".join(
+            (song.artist.casefold(), song.title.casefold(), song.album.casefold())
+        )
+
+    def _maybe_update_lyrics(self) -> None:
+        if not self._lyrics_enabled:
+            self._cancel_lyrics_task()
+            self._lyrics_key = ""
+            self._lyrics_result = None
+            self._lyrics_loading = False
+            self._lyrics_sig = None
+            return
+        song = self.backend.song
+        if song is None or not song.has_metadata:
+            self._cancel_lyrics_task()
+            self._lyrics_key = ""
+            self._lyrics_result = None
+            self._lyrics_loading = False
+            self._lyrics_sig = None
+            return
+        key = self._lyrics_key_for(song)
+        if key == self._lyrics_key:
+            return
+        self._lyrics_key = key
+        self._cancel_lyrics_task()
+        use_account = self._lyrics_saved_credentials
+        cached = self._lyrics_cache.get((key, use_account))
+        if cached is not None:
+            self._lyrics_result = cached
+            self._lyrics_loading = False
+            self._lyrics_sig = None
+            return
+        self._lyrics_result = None
+        self._lyrics_loading = True
+        self._lyrics_sig = None
+        try:
+            self._lyrics_task = asyncio.create_task(
+                self._load_lyrics(key, song.copy(), use_account)
+            )
+        except RuntimeError:
+            self._lyrics_task = None
+            self._lyrics_loading = False
+
+    async def _load_lyrics(self, key: str, song, use_account: bool) -> None:
+        try:
+            result = await asyncio.to_thread(
+                self._lyrics_client.fetch,
+                song,
+                use_saved_credentials=use_account,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            result = LyricsResult("error", error="Could not load lyrics.")
+        if (
+            self._lyrics_key != key
+            or self._lyrics_saved_credentials != use_account
+            or not self._lyrics_enabled
+        ):
+            return
+        self._lyrics_loading = False
+        if result.status in ("ok", "none"):
+            self._lyrics_cache[(key, use_account)] = result
+        self._lyrics_result = result
+        self._lyrics_sig = None
+        try:
+            self._refresh_aux_panel()
+        except Exception:
+            pass
+
+    def _refresh_aux_panel(self) -> None:
+        try:
+            title = self._q("#queue-title", Static)
+            queue_count = self._q("#queue-count", Static)
+            queue_list = self._q("#queue-list", Static)
+            lyrics_meta = self._q("#lyrics-meta", Static)
+            lyrics_scroll = self._q("#lyrics-scroll", VerticalScroll)
+        except Exception:
+            return
+        if not self._lyrics_enabled:
+            title.update("UP NEXT")
+            queue_count.set_class(False, "hidden")
+            queue_list.set_class(False, "hidden")
+            lyrics_meta.set_class(True, "hidden")
+            lyrics_scroll.set_class(True, "hidden")
+            self._lyrics_sig = None
+            return
+        title.update("LYRICS")
+        queue_count.set_class(True, "hidden")
+        queue_list.set_class(True, "hidden")
+        lyrics_meta.set_class(False, "hidden")
+        lyrics_scroll.set_class(False, "hidden")
+        self._refresh_lyrics()
+
+    def _refresh_lyrics(self) -> None:
+        if not self._lyrics_enabled:
+            return
+        try:
+            text_widget = self._q("#lyrics-text", Static)
+            meta = self._q("#lyrics-meta", Static)
+            scroll = self._q("#lyrics-scroll", VerticalScroll)
+        except Exception:
+            return
+        song = self.backend.song
+        if song is None or not song.has_metadata:
+            sig = ("empty",)
+            content = "[#6b7280]Lyrics appear here when a song is playing.[/]"
+            meta_text = ""
+        elif self._lyrics_loading:
+            sig = ("loading", self._lyrics_key)
+            content = "[#e0af68]Loading lyrics…[/]"
+            meta_text = ""
+        elif self._lyrics_result is None:
+            sig = ("waiting", self._lyrics_key)
+            content = "[#6b7280]Lyrics are not available yet.[/]"
+            meta_text = ""
+        else:
+            result = self._lyrics_result
+            sig = (
+                "result",
+                self._lyrics_key,
+                result.status,
+                result.text,
+                result.credits,
+                result.error,
+            )
+            if result.status == "ok":
+                footer = [rich_escape(LYRICS_CREDIT)]
+                if result.credits:
+                    footer.insert(0, rich_escape(result.credits))
+                content = (
+                    rich_escape(result.text)
+                    + "\n\n[dim]"
+                    + " · ".join(footer)
+                    + "[/]"
+                )
+                meta_text = "LyricFind"
+            elif result.status == "none":
+                content = "[#6b7280]No lyrics available for this song.[/]"
+                meta_text = ""
+            else:
+                content = (
+                    "[#e0af68]Could not load lyrics. Check the connection.[/]"
+                )
+                meta_text = ""
+        if sig == self._lyrics_sig:
+            return
+        self._lyrics_sig = sig
+        text_widget.update(content)
+        meta.update(meta_text)
+        try:
+            scroll.scroll_home(animate=False)
+        except Exception:
+            pass
+
+    def _set_lyrics_enabled(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        if enabled == self._lyrics_enabled:
+            return
+        self._lyrics_enabled = enabled
+        self.backend.set_lyrics_enabled(enabled)
+        self._lyrics_sig = None
+        self._apply_responsive_classes()
+        self._maybe_update_lyrics()
+        self._refresh_aux_panel()
+
+    def _set_lyrics_saved_credentials(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        if enabled == self._lyrics_saved_credentials:
+            return
+        self._lyrics_saved_credentials = enabled
+        self.backend.set_lyrics_saved_credentials(enabled)
+        self._lyrics_cache.clear()
+        self._cancel_lyrics_task()
+        self._lyrics_key = ""
+        self._lyrics_result = None
+        self._lyrics_loading = False
+        self._lyrics_sig = None
+        self._maybe_update_lyrics()
+        self._refresh_aux_panel()
+
+    # ------------------------------------------------------------------
     # Settings form
     # ------------------------------------------------------------------
 
@@ -1068,6 +1336,10 @@ class Pianotter(App):
         self._q("#set-history", Input).value = str(values.history)
         self._q("#set-gain", Input).value = str(values.gain_mul)
         self._q("#set-autoselect", Switch).value = values.autoselect
+        self._q("#set-lyrics", Switch).value = self._lyrics_enabled
+        self._q("#set-lyrics-account", Switch).value = (
+            self._lyrics_saved_credentials
+        )
         self._q("#set-proxy", Input).value = values.proxy
         self._q("#set-control-proxy", Input).value = (
             values.control_proxy
@@ -1556,6 +1828,8 @@ class Pianotter(App):
             self._tick_handle.stop()
         if self._art_task is not None:
             self._art_task.cancel()
+        if self._lyrics_task is not None:
+            self._lyrics_task.cancel()
         try:
             self._q("#album-art", AlbumArt).cleanup()
         except Exception:
@@ -1627,6 +1901,12 @@ class Pianotter(App):
                 ),
                 lambda result: self.backend.clear_history() if result else None,
             )
+
+    def on_switch_changed(self, event: Switch.Changed) -> None:
+        if event.switch.id == "set-lyrics":
+            self._set_lyrics_enabled(bool(event.value))
+        elif event.switch.id == "set-lyrics-account":
+            self._set_lyrics_saved_credentials(bool(event.value))
 
     def on_option_list_option_selected(
         self, event: OptionList.OptionSelected

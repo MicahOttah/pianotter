@@ -65,7 +65,8 @@ Other options:
   - Progress bar and elapsed/total time parsed from pianobar's own clock.
   - Pause/resume, next, love, ban, tired/shelf, bookmark song/artist, explain,
     volume controls, sleep timer.
-  - "Up next" queue from pianobar's playlist.
+  - "Up next" queue from pianobar's playlist, or a scrollable lyrics panel
+    when lyrics are enabled in Settings and available for the current song.
   - Activity log showing pianobar messages and errors.
 - **Stations sidebar**
   - Live station list, station switching with keyboard or mouse, current
@@ -88,8 +89,8 @@ Other options:
     proxy, control proxy, station sort order, buffering, sample rate, audio
     pipe, event command, timeout, retries, network binding, CA certificates and
     the Pandora server's connection details.
-  - Sub-tabs for Account, Playback (with stations), Network and Advanced; Save
-    applies to all of them.
+  - Sub-tabs for Account, Playback (with stations), Lyrics, Network and
+    Advanced; Save applies to the pianobar fields in all of them.
   - An empty field means pianobar's default. Not offered, because Pianotter
     replaces them: `fifo`, `autostart_station`, key bindings (`act_*`), message
     formats (`format_*`) and rating icons (`*_icon`).
@@ -144,6 +145,38 @@ Kitty placeholders require exact 24-bit cell colours, so selecting `kitty`
 clears `NO_COLOR` and sets `COLORTERM=truecolor` before Textual starts. The
 Sixel and iTerm2 renderers keep the terminal's colour preferences for the UI
 itself and supply image colours directly.
+
+### Lyrics
+
+Settings > Lyrics has two switches, both **off by default** and saved
+immediately in Pianotter's own state file (`lyrics_enabled` and
+`lyrics_saved_credentials`; they are not written to pianobar's config):
+
+- **Show lyrics** replaces the Up next panel with a scrollable lyrics panel
+  for the current song. The album art area becomes slightly smaller so the
+  panel has more rows (about 8 lyric lines at 110x30). Long lyrics scroll with
+  the mouse wheel, or focus the panel with `Tab` and use the arrow or
+  Page Up/Down keys. When the switch is off, Up next appears as before.
+- **Use saved account** signs in to Pandora's lyrics service with the email
+  and password (or `password_command`) saved for pianobar, instead of an
+  anonymous listener session. If the account login fails, it falls back to
+  an anonymous session. No password or auth token is logged or displayed, and
+  the lyrics session token is kept in memory only.
+
+Lyrics come from Pandora's own lyrics service
+(`/api/v4/catalog/getFullLyricsV2`), the endpoint Pandora's web player calls;
+lyrics are licensed and provided by LyricFind. The included
+pianobar reports the track's `pandoraId` in its event payload, which is used
+for an exact lookup. With another pianobar binary that lacks that field,
+Pianotter falls back to Pandora search by artist and title.
+
+Lyrics are **plain text only**: Pandora returns `trackPandoraId`,
+`lyricText` and `credits`, with no line or word timestamps, so they cannot be
+synchronised or highlighted against playback. Verse breaks are preserved from
+the blank lines. Availability varies by song and region; when no lyrics are
+available the panel says so. The panel shows the credits and the LyricFind
+attribution. Demo mode (`--demo`) uses short bundled sample lyrics for some
+demo songs so the panel can be tried offline.
 
 ## Keys
 
@@ -269,7 +302,7 @@ Build an RPM package for Fedora and similar distributions (requires `rpmbuild`):
 
 ```sh
 tools/build_rpm.sh
-sudo dnf install ./dist/pianotter-0.1.4-1.x86_64.rpm
+sudo dnf install ./dist/pianotter-0.1.5-1.x86_64.rpm
 ```
 
 On Windows, `tools/install.ps1` copies `pianotter.pyz` and writes a
@@ -284,15 +317,17 @@ Run the test suite with the standard library test runner:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 83 tests covering config parsing and generation, the stdout
+The suite has 99 tests covering config parsing and generation, the stdout
 parser, event payload parsing, album art fetching/decoding/rendering (with
 injected fetchers and decoders), terminal image protocol detection and
 encoders (Kitty placeholders/sequences, Sixel round-trip decoding, iTerm2
-sequences, tmux wrapping), history/state storage, a full asynchronous backend
-interaction test against `tests/fake_pianobar.py` (a protocol stand-in for
-pianobar), and Textual UI tests using both the demo backend and the fake
-pianobar backend (including the Settings flow from missing credentials to
-playback).
+sequences, tmux wrapping), lyrics response parsing, anonymous and saved-account
+session handling (with an in-memory Pandora API), password and password_command
+reading, history/state storage, a full asynchronous backend interaction test
+against `tests/fake_pianobar.py` (a protocol stand-in for pianobar), and
+Textual UI tests using both the demo backend and the fake pianobar backend
+(including the Settings flow from missing credentials to playback and the
+lyrics toggles/panel).
 
 Layout:
 
@@ -309,6 +344,7 @@ pianotter/
   bundled.py             finds the included or installed pianobar
   bin/                   included pianobar (generated) and its license
   events.py              key=value event payload parsing
+  lyrics.py              Pandora lyrics lookup and demo lyrics
   pconfig.py             pianobar config reader/writer and managed config
   options.py             pianobar options offered as text fields in Settings
   artwork.py             album art fetch, decode, resize, half-block cells
@@ -342,6 +378,16 @@ requirements.txt         pinned dependency versions
   was also checked visually in Konsole 26.08; Kitty and iTerm2 themselves
   were not. The half-block renderer was
   verified in tmux at 80x24 and 110x34.
+- Lyrics were verified live against Pandora's public web API with an
+  anonymous session: `v4/catalog/getFullLyricsV2` returned `lyricText`,
+  `credits` and `trackPandoraId` for several tracks, and the search fallback
+  found and loaded a track by artist and title. The response contains no
+  timestamps or timing fields. The account login path was unit-tested with a
+  fake API and checked live only with deliberately invalid credentials
+  (which fell back to anonymous); a real-account login and lyrics fetch were
+  not exercised here. The added `pandoraId` event field in the included
+  pianobar was compiled and the 23 player tests passed; the field was not
+  observed against a live Pandora playlist in this environment.
 - Not included by request or scope: scrobbling/Last.fm, station genre
   browser, seed/feedback management (`=` in pianobar), Pandora account
   settings (`!` in pianobar), and rating songs from the history pane.
