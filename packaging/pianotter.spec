@@ -6,7 +6,7 @@
 
 Name:           pianotter
 Version:        %{pianotter_version}
-Release:        1
+Release:        %{pianotter_release}
 Summary:        Terminal user interface for the Pandora client pianobar
 # vendor/ is MIT, BSD (pygments) and PSF (typing_extensions), pianobar is MIT
 # and contains parts of FFmpeg (LGPL)

@@ -5,7 +5,12 @@ set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DEST=${1:-$DIR/dist}
 TOP=$DIR/.tmp/rpm
-VERSION=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$DIR/pianotter/__init__.py")
+FULL_VERSION=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$DIR/pianotter/__init__.py")
+VERSION=${FULL_VERSION%%-*}
+RELEASE=${FULL_VERSION#*-}
+if [ "$RELEASE" = "$FULL_VERSION" ]; then
+    RELEASE=1
+fi
 mkdir -p "$DEST" "$TOP/SOURCES" "$TOP/tmp"
 DEST=$(CDPATH= cd -- "$DEST" && pwd)
 cd "$DIR"
@@ -16,5 +21,6 @@ rpmbuild -bb --quiet \
     --define "_topdir $TOP" --define "_tmppath $TOP/tmp" \
     --define "_rpmdir $DEST" --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" \
     --define "_buildhost localhost" --define "pianotter_version $VERSION" \
+    --define "pianotter_release $RELEASE" \
     packaging/pianotter.spec
-echo "Created $DEST/pianotter-$VERSION-1.x86_64.rpm"
+echo "Created $DEST/pianotter-$VERSION-$RELEASE.x86_64.rpm"
