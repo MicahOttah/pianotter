@@ -106,8 +106,10 @@ Other options:
 
 1. Pandora's `coverArt` URL from the `songstart` event (tries the URL as
    given, then HTTPS if it was HTTP).
-2. If that fails or is empty, an otter playing the saxophone is drawn. The
-   song decides on the background colours and the kind of saxophone.
+2. If that fails or is empty, an otter playing an instrument is drawn. The
+   song decides on the background colours and the instrument (curved or
+   straight saxophone, flute, oboe, clarinet, bassoon, trumpet, French horn,
+   tuba, drums, maracas, guitar, violin or double bass).
 
 No other service is asked for covers.
 
@@ -317,7 +319,7 @@ Run the test suite with the standard library test runner:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 99 tests covering config parsing and generation, the stdout
+The suite has 100 tests covering config parsing and generation, the stdout
 parser, event payload parsing, album art fetching/decoding/rendering (with
 injected fetchers and decoders), terminal image protocol detection and
 encoders (Kitty placeholders/sequences, Sixel round-trip decoding, iTerm2

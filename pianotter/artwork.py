@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from .models import Song
-from .otter import draw_otter
+from .otter import INSTRUMENTS, draw_otter
 
 USER_AGENT = "pianotter/0.1 (pianobar TUI)"
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
@@ -94,7 +94,7 @@ def placeholder_artwork(seed: str, size: int = 192) -> Artwork:
             buf[pos + 1] = min(255, max(0, int(g)))
             buf[pos + 2] = min(255, max(0, int(b)))
             pos += 3
-    draw_otter(buf, size, curved=digest[8] % 2 == 0)
+    draw_otter(buf, size, INSTRUMENTS[digest[8] % len(INSTRUMENTS)])
     return Artwork(width=size, height=size, data=bytes(buf))
 
 

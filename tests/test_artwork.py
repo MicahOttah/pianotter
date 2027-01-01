@@ -22,7 +22,7 @@ from pianotter.artwork import (
     resize_rgb,
 )
 from pianotter.models import Song
-from pianotter.otter import draw_otter
+from pianotter.otter import INSTRUMENTS, draw_otter
 
 
 def make_png(width: int, height: int, color=(200, 40, 80)) -> bytes:
@@ -150,18 +150,25 @@ class ArtworkTests(unittest.TestCase):
             calls, ["http://pandora/cover.jpg", "https://pandora/cover.jpg"]
         )
 
-    def test_backup_cover_shows_both_saxophones(self):
-        def draw(curved, size=48):
+    def test_backup_cover_shows_every_instrument(self):
+        def draw(instrument, size=48):
             buf = bytearray(size * size * 3)
-            draw_otter(buf, size, curved)
+            draw_otter(buf, size, instrument)
             return bytes(buf)
 
-        self.assertNotEqual(draw(True), draw(False))
+        images = {instrument: draw(instrument) for instrument in INSTRUMENTS}
+        self.assertEqual(len(set(images.values())), len(INSTRUMENTS))
         with mock.patch("pianotter.artwork.draw_otter") as drawn:
-            for index in range(20):
-                placeholder_artwork(f"sax {index}", 8)
-        self.assertEqual({c.kwargs["curved"] for c in drawn.mock_calls}, {True, False})
+            for index in range(60):
+                placeholder_artwork(f"instrument {index}", 8)
+        used = {c.args[2] for c in drawn.mock_calls}
+        self.assertEqual(used, set(INSTRUMENTS))
         placeholder_artwork.cache_clear()
+
+    def test_draw_otter_rejects_unknown_instrument(self):
+        buf = bytearray(16 * 16 * 3)
+        with self.assertRaises(ValueError):
+            draw_otter(buf, 16, "kazoo")
 
     def test_load_artwork_returns_none_when_nothing_works(self):
         song = Song(title="T", artist="A", album="B")
